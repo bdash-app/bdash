@@ -41,6 +41,9 @@ export abstract class SchemaFetcher {
       case "postgres":
         return new PostgresSchemaFetcher(dataSource.config);
       case "redshift":
+        if (dataSource.config.authType === "iam") {
+          throw new Error("IAM authentication is not supported by the MCP server");
+        }
         return new RedshiftSchemaFetcher(dataSource.config);
       case "sqlite3":
         return new SQLite3SchemaFetcher(dataSource.config);

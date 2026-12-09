@@ -54,7 +54,7 @@ export default class Postgres extends Base {
     const pid = this.currentClient && this.currentClient.processID;
     if (!pid) return Promise.resolve();
 
-    return new Postgres(this.config)._execute(`select pg_cancel_backend(${pid})`);
+    return new (this.constructor as typeof Postgres)(this.config)._execute(`select pg_cancel_backend(${pid})`);
   }
 
   async connectionTest(): Promise<any> {
@@ -111,12 +111,16 @@ export default class Postgres extends Base {
   }
 
   _execute(query, ...args): Promise<any> {
+    return this._executeWithConfig(this.getConfig(), query, args);
+  }
+
+  _executeWithConfig(config: pg.ClientConfig, query, args: any[]): Promise<any> {
     if (this.currentClient) {
       return Promise.reject(new Error("A query is running"));
     }
 
     return new Promise((resolve, reject) => {
-      this.currentClient = new pg.Client(this.getConfig());
+      this.currentClient = new pg.Client(config);
       this.currentClient.connect((err) => {
         if (err) {
           this.currentClient.end();
@@ -151,7 +155,7 @@ export default class Postgres extends Base {
     return new Error(message);
   }
 
-  private getConfig(): pg.ClientConfig {
+  protected getConfig(): pg.ClientConfig {
     let ssl: pg.ClientConfig["ssl"] = undefined;
     if (this.config.ssl) {
       // Skipping verification is equivalent to sslmode=prefer and sslmode=require in libpq.

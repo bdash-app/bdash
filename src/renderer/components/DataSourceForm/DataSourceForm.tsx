@@ -16,6 +16,7 @@ type Props = {
 
 const DataSourceForm: React.FC<Props> = ({ dataSource, onCancel, onSave, validationError }) => {
   const [selectedType, setSelectedType] = React.useState<DataSourceKeys | null>(dataSource?.type ?? null);
+  const [radioValues, setRadioValues] = React.useState<{ [name: string]: string }>({});
   const [connectionTestStatus, setConnectionTestStatus] = React.useState<string | null>(null);
   const [connectionTestMessage, setConnectionTestMessage] = React.useState<string | null>(null);
   const formTableElementRef = React.useRef<HTMLTableElement>(null);
@@ -97,6 +98,7 @@ const DataSourceForm: React.FC<Props> = ({ dataSource, onCancel, onSave, validat
 
   const handleChangeType = React.useCallback((e: React.ChangeEvent<HTMLSelectElement>): void => {
     setSelectedType(e.target.value as DataSourceKeys);
+    setRadioValues({});
   }, []);
 
   const handleConnectionTest = React.useCallback(async (): Promise<void> => {
@@ -147,6 +149,7 @@ const DataSourceForm: React.FC<Props> = ({ dataSource, onCancel, onSave, validat
             value={v}
             name={schema.name}
             defaultChecked={value ? value === v : schema.default === v}
+            onChange={(): void => setRadioValues((prev) => ({ ...prev, [schema.name]: v }))}
             data-type={schema.type}
           />
           {v}
@@ -187,6 +190,11 @@ const DataSourceForm: React.FC<Props> = ({ dataSource, onCancel, onSave, validat
     return ds.configSchema.map((schema: ConfigSchemaType, i: number) => {
       const config = dataSource?.config || {};
       const value = config[schema.name];
+      if (schema.showIf) {
+        const { name, value: shownValue } = schema.showIf;
+        const selected = radioValues[name] ?? config[name] ?? ds.configSchema.find((s) => s.name === name)?.default;
+        if (selected !== shownValue) return null;
+      }
       switch (schema.type) {
         case "radio":
           return renderConfigRadio(i, value, schema);
