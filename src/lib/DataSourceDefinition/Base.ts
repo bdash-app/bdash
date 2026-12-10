@@ -66,4 +66,5 @@ export type ConfigSchemaType = {
   readonly required?: boolean;
   readonly values?: string[];
   readonly default?: string;
+  readonly showIf?: { readonly name: string; readonly value: string };
 };
