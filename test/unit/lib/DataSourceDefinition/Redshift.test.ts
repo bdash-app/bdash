@@ -1,4 +1,5 @@
 import assert from "assert";
+import pg from "pg";
 import { RedshiftClient } from "@aws-sdk/client-redshift";
 import Redshift from "../../../../src/lib/DataSourceDefinition/Redshift";
 
@@ -65,12 +66,20 @@ suite("DataSourceDefinition/Redshift", () => {
     assert.strictEqual(ds.connections[0].config.password, "example-temporary-password");
   });
 
-  test("IAM passes the profile and region to the client, and leaves empty ones to the SDK", async () => {
+  test("IAM leaves an empty profile and region to the SDK, and uses the pg default for an empty user", async () => {
     await new RecordingRedshift(iamConfig)._execute("select 1");
-    await new RecordingRedshift({ ...iamConfig, profile: "", region: "" })._execute("select 1");
+    await new RecordingRedshift({ ...iamConfig, profile: "", region: "", user: "" })._execute("select 1");
 
     assert.strictEqual(sendCalls[0].clientConfig.profile, "example-profile");
     assert.strictEqual(await sendCalls[0].clientConfig.region(), "us-east-1");
     assert.strictEqual(sendCalls[1].clientConfig.profile, undefined);
+    assert.strictEqual(sendCalls[1].input.DbUser, process.env.PGUSER || pg.defaults.user);
+  });
+
+  test("IAM does not connect when the query is canceled while requesting the temporary password", async () => {
+    const ds = new RecordingRedshift(iamConfig);
+    const execution = assert.rejects(ds._execute("select 1"), /Query is canceled/);
+    await ds.cancel();
+    await execution;
   });
 });

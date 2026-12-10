@@ -1,3 +1,4 @@
+import pg from "pg";
 import { GetClusterCredentialsCommand, RedshiftClient } from "@aws-sdk/client-redshift";
 import Postgres from "./Postgres";
 import Util from "../Util";
@@ -7,6 +8,8 @@ import { ConfigSchemasType, TableSummary } from "./Base";
 import { Language } from "@hokaccha/sql-formatter";
 
 export default class Redshift extends Postgres {
+  private canceled = false;
+
   static override get key(): DataSourceKeys {
     return "redshift";
   }
@@ -60,6 +63,11 @@ export default class Redshift extends Postgres {
     ];
   }
 
+  override cancel(): Promise<void> {
+    this.canceled = true;
+    return super.cancel();
+  }
+
   override async _execute(query: string, ...args: any[]): Promise<any> {
     if (this.config.authType !== "iam") {
       return super._execute(query, ...args);
@@ -67,6 +75,7 @@ export default class Redshift extends Postgres {
 
     // The temporary password is only valid with the returned user name, which has an IAM: or IAMA: prefix.
     const { DbUser, DbPassword } = await this.getTemporaryCredentials();
+    if (this.canceled) throw new Error("Query is canceled");
     const config = { ...this.getConfig(), user: DbUser, password: DbPassword };
     return this._executeWithConfig(config, query, args);
   }
@@ -135,7 +144,7 @@ export default class Redshift extends Postgres {
     return client.send(
       new GetClusterCredentialsCommand({
         ClusterIdentifier: this.config.clusterIdentifier,
-        DbUser: this.config.user,
+        DbUser: this.config.user || process.env.PGUSER || pg.defaults.user,
       })
     );
   }
