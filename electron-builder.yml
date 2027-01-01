@@ -39,7 +39,11 @@ extraResources:
 
 win:
   target:
-    - nsis
+    - target: nsis
+      arch: [x64, arm64]
+
+nsis:
+  buildUniversalInstaller: false
 
 mac:
   x64ArchFiles: "**/node_sqlite3.node"
